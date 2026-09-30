@@ -1,0 +1,13 @@
+from pydantic import BaseModel, EmailStr
+
+# user class that takes a name, email, and password from the frontend,
+# ensuring it meets the correct format.
+class UserCreate(BaseModel):
+    name: str
+    email: EmailStr
+    password: str 
+
+# route class that takes in the difficulty and color from the frontend
+class RouteCreate(BaseModel):
+    difficulty: str
+    color: str
