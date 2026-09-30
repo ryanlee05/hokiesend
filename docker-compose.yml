@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.base
+    container_name: fastapi_web
+    restart: always
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    environment:
+      # Use host.docker.internal so the container can talk to Postgres on your host machine
+      - DATABASE_URL=postgresql://username:password@host.docker.internal:5432/db_name
