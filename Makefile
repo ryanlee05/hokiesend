@@ -4,11 +4,16 @@ build-base:
 	docker build -f docker/Dockerfile.base -t hokiesend-backend:latest .
 
 # Builds up all services
-.PHONY: backend-up
-backend-up:
+.PHONY: up
+up:
 	docker compose up -d 
 
 # Removes all services
 .PHONY: down
 down:
 	docker compose down
+
+# Execute into the backend container
+.PHONY: shell-backend
+shell-backend:
+	docker exec -it backend /bin/bash
