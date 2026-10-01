@@ -3,6 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from backend.database import get_db
 from backend.utils.schemas import RouteCreate
+from backend.utils.security import require_permission
 
 router = APIRouter(prefix="/routes", tags=["Routes"])
 
@@ -19,7 +20,12 @@ def read_routes(db: Session = Depends(get_db)):
 
 # Inserts a new route to be displayed onto the wall.
 @router.post("", status_code=status.HTTP_201_CREATED)
-def insert_route(route: RouteCreate, db: Session = Depends(get_db)):
+@router.post("/", status_code=status.HTTP_201_CREATED)
+def insert_route(
+    route: RouteCreate, 
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("Admin"))):
+
     # try to insert a new route into the database
     try:  
         # query used to insert into the database
@@ -46,7 +52,11 @@ def insert_route(route: RouteCreate, db: Session = Depends(get_db)):
 
 # deactivates a specific route_id to not be displayed on the wall anymore.
 @router.patch("/{route_id}/deactivate", status_code=status.HTTP_200_OK)
-def deactivate_route(route_id: int, db: Session = Depends(get_db)):
+def deactivate_route(
+    route_id: int, 
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("Admin"))):
+
     try:
         check_query = text("SELECT * FROM routes WHERE route_id = :route_id")
 
@@ -84,7 +94,11 @@ def deactivate_route(route_id: int, db: Session = Depends(get_db)):
 
 # update a route and activate it to be displayed back on the wall.
 @router.patch("/{route_id}/activate", status_code=status.HTTP_200_OK)
-def activate_route(route_id: int, db: Session = Depends(get_db)):
+def activate_route(
+    route_id: int, 
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("Admin"))):
+    
     try:
         check_query = text("SELECT * FROM routes WHERE route_id = :route_id")
 

@@ -7,6 +7,11 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str 
 
+# login class that takes an email and password
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str
+
 # route class that takes in the difficulty and color from the frontend
 class RouteCreate(BaseModel):
     difficulty: str

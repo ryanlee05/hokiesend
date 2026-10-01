@@ -1,9 +1,19 @@
+import jwt
+import os
+from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from backend.database import get_db
-from backend.utils.schemas import UserCreate
-from backend.utils.security import hash_password
+from backend.utils.schemas import UserCreate, UserLogin
+from backend.utils.security import hash_password, verify_password
+from dotenv import load_dotenv
+
+load_dotenv()
+
+SECRET_KEY=os.getenv("SECRET_KEY")
+ALGORITHM = "HS256"
 
 # Prefix groups all paths in this file under /users
 router = APIRouter(prefix="/users", tags=["Users"])
@@ -49,19 +59,32 @@ def create_user(user: UserCreate, db: Session = Depends(get_db)):
 
         result = db.execute(
             insert_query, {"name": user.name, "email": user.email, "hashed_password": hash_pass}
-        )
-        row = result.fetchone()
+        ).fetchone()
+
+        row = dict(result._mapping)
         db.commit()
 
-        # Fetch the newly created user details
-        new_user = dict(row._mapping) if row else {}
-        new_user.pop("hashed_password", None)
-        new_user.pop("password", None)
+
+        expiration = datetime.utcnow() + timedelta(hours=8) # token expires in 8 hours
+        token_payload = {
+            "sub": str(row["user_id"]),
+            "role": str(row["permission"]),
+            "exp": expiration
+        }
+        access_token = jwt.encode(token_payload, SECRET_KEY, algorithm=ALGORITHM)
 
         return {
-            "message": "User created successfully!",
-            "user": new_user
+                "message": "Account created successfully.",
+                "access_token": access_token,
+                "token_type": "bearer",
+                "user": {
+                    "user_id": row["user_id"],
+                    "name": row["name"],
+                    "email": row["email"],
+                    "role": row["permission"]
+                }
         }
+    
     except HTTPException:
         raise
     except Exception as e:
@@ -71,3 +94,43 @@ def create_user(user: UserCreate, db: Session = Depends(get_db)):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Database/Server error: {str(e)}"
         )
+
+# tries to login a user: if credentials are correct, assign them an access_token.
+@router.post("/login")
+def login_user(
+    form_data: OAuth2PasswordRequestForm = Depends(), 
+    db: Session = Depends(get_db)):
+    # find user by email
+    result = db.execute(
+        text("SELECT * FROM users WHERE email = :email"), {"email": form_data.username}
+    ).fetchone()
+
+    if not result:
+        raise HTTPException(status_code=400, detail="Invalid email or password")
+
+    # grab the user from the database
+    user = dict(result._mapping)
+
+    # verify that the password matches the hashed password in the database
+    if not verify_password(form_data.password, user["hashed_password"]):
+        raise HTTPException(status_code=400, detail="Invalid email or password")
+
+    expiration = datetime.utcnow() + timedelta(hours=8) # token expires in 8 hours
+    token_payload = {
+        "sub": str(user["user_id"]),
+        "role": str(user["permission"]),
+        "exp": expiration
+    }
+    access_token = jwt.encode(token_payload, SECRET_KEY, algorithm=ALGORITHM)
+
+    return {
+        "message": "Login successful.",
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": {
+            "user_id": user["user_id"],
+            "name": user["name"],
+            "email": user["email"],
+            "role": user["permission"]
+        }
+    }
