@@ -134,3 +134,4 @@ def login_user(
             "role": user["permission"]
         }
     }
+
