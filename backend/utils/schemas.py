@@ -16,3 +16,9 @@ class UserLogin(BaseModel):
 class RouteCreate(BaseModel):
     difficulty: str
     color: str
+
+# send class that takes in the attempts and v_scale_rating.
+class SendCreate(BaseModel):
+    attempts: int
+    v_scale_rating: int
+    route_id: int

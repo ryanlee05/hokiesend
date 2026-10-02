@@ -7,20 +7,22 @@ from backend.utils.security import require_permission
 
 router = APIRouter(prefix="/routes", tags=["Routes"])
 
-# get all the routes from the database, regardless of active or inactive
-@router.get("")
-def read_routes(db: Session = Depends(get_db)):
-    result = db.execute(text("SELECT * FROM routes"))
+# get all active routes from the database
+@router.get("/active")
+def read_active_routes(db: Session = Depends(get_db)):
+    result = db.execute(
+        text("SELECT * FROM routes WHERE is_active = TRUE")
+    )
+
     routes = [dict(row._mapping) for row in result]
 
-    for route in routes:
-        print(route, flush=True)
-
-    return {"message": "Routes printed to console", "count": len(routes), "routes": routes}
+    return {
+        "message": "Active Routes Sent.",
+        "routes": routes
+    }
 
 # Inserts a new route to be displayed onto the wall.
 @router.post("", status_code=status.HTTP_201_CREATED)
-@router.post("/", status_code=status.HTTP_201_CREATED)
 def insert_route(
     route: RouteCreate, 
     db: Session = Depends(get_db),
@@ -98,7 +100,7 @@ def activate_route(
     route_id: int, 
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("Admin"))):
-    
+
     try:
         check_query = text("SELECT * FROM routes WHERE route_id = :route_id")
 
