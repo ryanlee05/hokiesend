@@ -12,6 +12,10 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str
 
+# schema for refreshing an expired access token using a refresh token
+class TokenRefresh(BaseModel):
+    refresh_token: str
+
 # route class that takes in the difficulty and color from the frontend
 class RouteCreate(BaseModel):
     difficulty: str

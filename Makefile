@@ -17,3 +17,12 @@ down:
 .PHONY: shell-backend
 shell-backend:
 	docker exec -it backend /bin/bash
+
+# Frontend convenience commands
+.PHONY: frontend-install
+frontend-install:
+	cd frontend && npm install
+
+.PHONY: frontend-dev
+frontend-dev:
+	cd frontend && npm run dev

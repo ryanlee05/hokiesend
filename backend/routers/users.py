@@ -1,13 +1,18 @@
 import jwt
 import os
-from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from backend.database import get_db
-from backend.utils.schemas import UserCreate, UserLogin
-from backend.utils.security import hash_password, verify_password, get_current_user
+from backend.utils.schemas import UserCreate, UserLogin, TokenRefresh
+from backend.utils.security import (
+    hash_password,
+    verify_password,
+    get_current_user,
+    create_tokens,
+    verify_refresh_token,
+)
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -21,7 +26,12 @@ router = APIRouter(prefix="/users", tags=["Users"])
 # Returns the current user based upon the JWT Token
 @router.get("/me")
 def get_user(current_user: dict = Depends(get_current_user)):
-    return current_user
+    return {
+        "user_id": current_user["user_id"],
+        "name": current_user["name"],
+        "email": current_user["email"],
+        "role": current_user["permission"],
+    }
 
 # INSERTING a new user into database
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -56,18 +66,12 @@ def create_user(user: UserCreate, db: Session = Depends(get_db)):
         row = dict(result._mapping)
         db.commit()
 
-
-        expiration = datetime.utcnow() + timedelta(hours=8) # token expires in 8 hours
-        token_payload = {
-            "sub": str(row["user_id"]),
-            "role": str(row["permission"]),
-            "exp": expiration
-        }
-        access_token = jwt.encode(token_payload, SECRET_KEY, algorithm=ALGORITHM)
-
+        # send both access token and refresh tokens to the frontend
+        tokens = create_tokens(row["user_id"])
+        
         return {
                 "message": "Account created successfully.",
-                "access_token": access_token,
+                **tokens,
                 "token_type": "bearer",
                 "user": {
                     "user_id": row["user_id"],
@@ -107,17 +111,11 @@ def login_user(
     if not verify_password(form_data.password, user["hashed_password"]):
         raise HTTPException(status_code=400, detail="Invalid email or password")
 
-    expiration = datetime.utcnow() + timedelta(hours=8) # token expires in 8 hours
-    token_payload = {
-        "sub": str(user["user_id"]),
-        "role": str(user["permission"]),
-        "exp": expiration
-    }
-    access_token = jwt.encode(token_payload, SECRET_KEY, algorithm=ALGORITHM)
+    access_tokens = create_tokens(user["user_id"])
 
     return {
         "message": "Login successful.",
-        "access_token": access_token,
+        **access_tokens,
         "token_type": "bearer",
         "user": {
             "user_id": user["user_id"],
@@ -126,4 +124,23 @@ def login_user(
             "role": user["permission"]
         }
     }
+
+# exchanges a valid refresh_token for a new access_token and refresh_token pair
+@router.post("/refresh")
+def refresh_user_token(payload: TokenRefresh, db: Session = Depends(get_db)):
+    user = verify_refresh_token(payload.refresh_token, db)
+    tokens = create_tokens(user["user_id"])
+
+    return {
+        "message": "Token refreshed successfully.",
+        **tokens,
+        "token_type": "bearer",
+        "user": {
+            "user_id": user["user_id"],
+            "name": user["name"],
+            "email": user["email"],
+            "role": user["permission"],
+        },
+    }
+
 
